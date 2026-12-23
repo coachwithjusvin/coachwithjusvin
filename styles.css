@@ -251,7 +251,9 @@ html:not(.js) .moves{display:grid;gap:40px}
 .plate-grid{display:grid;gap:24px}
 .plate-head>*+*{margin-top:12px}
 .plate{width:min(100%,300px);justify-self:center;overflow:visible}
-.plate-rim{fill:none;stroke:var(--plum);stroke-width:14}
+.plate-rim{fill:none;stroke:var(--plum);stroke-width:14;transition:stroke 200ms}
+[data-over] .plate-rim{stroke:var(--hibiscus)}
+.plate,.plate-mini{transform-origin:50% 60%}
 .wedge>path:first-child{fill:var(--milk);stroke:var(--plum);stroke-width:2;stroke-dasharray:5 6}
 .on-plate>g{transition:transform 300ms cubic-bezier(.3,1.3,.5,1)}
 /* The colour grows out from the middle of the plate */
@@ -262,16 +264,16 @@ html:not(.js) .moves{display:grid;gap:40px}
 .wedge text{fill:var(--plum);font-size:26px;font-weight:650;text-anchor:middle;transition:fill 120ms}
 .w-veg[data-on] text,.w-protein[data-on] text,.w-fats[data-on] text{fill:var(--milk)}
 .bloom:not([data-on]){display:none}
-.plate-response{max-width:none;min-height:4.5em;font-weight:600}
+.plate-response{max-width:none;min-height:6em;font-weight:600}
 @media (max-width:799px){.foods{margin-top:-16px}}
 /* Phones: once the plate has scrolled away, a small copy of it keeps you company at the bottom */
-.plate-bar{position:sticky;bottom:0;z-index:1;display:flex;align-items:center;gap:14px;height:80px;margin:20px calc(-1*var(--gutter)) 0;padding:8px var(--gutter);border-top:2px solid var(--plum);background:var(--milk);font-weight:600;line-height:1.3;visibility:hidden;transform:translateY(100%);transition:transform var(--quick) ease-out,visibility 0s var(--quick)}
+.plate-bar{position:sticky;bottom:0;z-index:1;display:flex;align-items:center;gap:14px;min-height:88px;margin:20px calc(-1*var(--gutter)) 0;padding:8px var(--gutter);border-top:2px solid var(--plum);background:var(--milk);font-size:1rem;font-weight:600;line-height:1.25;visibility:hidden;transform:translateY(100%);transition:transform var(--quick) ease-out,visibility 0s var(--quick)}
 .plate-bar[data-on]{visibility:visible;transform:none;transition-delay:0s}
 .plate-mini{flex:none;width:60px;height:60px;overflow:visible}
 .check{display:flex;align-items:center;gap:12px;min-height:44px;font-weight:600;cursor:pointer}
 .check input{width:24px;height:24px;margin:0;accent-color:var(--plum)}
 .veg-note:empty{display:none}
-.foods .chip,.foods .link{scroll-margin-bottom:100px}
+.foods .chip,.foods .link{scroll-margin-bottom:120px}
 .foods .chip::before{border:0;border-radius:0;background:linear-gradient(currentColor,currentColor) 50%/100% 2px no-repeat,linear-gradient(currentColor,currentColor) 50%/2px 100% no-repeat;opacity:1}
 .foods .chip[aria-pressed="true"]::before{border:solid currentColor;border-width:0 3px 3px 0;background:none}
 .food-group{margin-top:20px}
