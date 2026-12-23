@@ -195,13 +195,46 @@ function setupDesk(){
 }
 
 /* ---------- 3c. Plate ---------- */
+/* When a plate gets silly. The jokes are about the plate and the food, never about the person eating.
+   LIMIT is how many foods from one group set the joke off; PLATE_LIMIT is the whole plate. */
+const LIMIT={vegetables:5,grains:3,protein:3,fats:3},PLATE_LIMIT=9;
+const JOKES={
+  vegetables:[
+    'That’s the whole sabzi mandi on one plate. Reduce, reduce, reduce!',
+    'The sabzi-wala called. He’d like his cart back. Take one off!',
+    'So many vegetables that somewhere a mother is crying happy tears. Still, reduce!'],
+  grains:[
+    'The grains have invited all their cousins. Reduce, reduce, reduce!',
+    'This isn’t a plate any more, it’s a ration shop. Put one back on the shelf!',
+    'The grains have booked the whole row and nobody else can sit. Reduce, reduce!'],
+  protein:[
+    'So much protein that the plate has started doing push-ups. Reduce, reduce, reduce!',
+    'The protein corner is flexing at everyone else. Send one of them home!',
+    'Your plate just asked for its own gym membership. Too much! Take one off!'],
+  fats:[
+    'Careful, the plate is getting slippery! Reduce, reduce, reduce!',
+    'That corner is so rich it should be paying tax. Take one off!',
+    'Somewhere a nani is saying “just one more spoon”. Be strong. Reduce, reduce!'],
+  plate:[
+    'This plate needs a building permit. Reduce, reduce, reduce!',
+    'That’s a full wedding buffet, and nobody brought a gift. Take a few things off!',
+    'The plate has filed a complaint. Too much! Reduce, reduce, reduce!',
+    'Even the table is sweating now. Reduce, reduce, reduce!']
+};
+/* Two or more foods, all from one group */
+const LONELY={
+  vegetables:'All vegetables? A rabbit has started following you.',
+  grains:'Only grains? They’re having a party and forgot to invite anyone.',
+  protein:'Only protein? This plate thinks every day is arm day.',
+  fats:'Only nuts, seeds and fats? The squirrels are very impressed.'
+};
 function setupPlate(){
   const root=$('[data-widget="plate"]'),s=state.plate;
   const response=$('[data-plate-response]',root),live=$('[data-plate-live]',root),veg=$('[data-veg]',root),vegNote=$('[data-veg-note]',root);
   const plate=$('[data-plate]',root),clear=$('[data-plate-clear]',root);
   const bar=$('[data-plate-bar]',root),barText=$('[data-plate-bar-text]',root),mini=$('[data-plate-mini]',root);
   const foods=[],groups=$$('[data-group]',root).map(g=>g.dataset.group);
-  let full=false,ready=false;
+  let full=false,ready=false,over='',told=-1,turn=0;
 
   /* Places in a quarter for one to six foods: x, y from the middle of the plate, then size.
      All clear of the label. The two-line label leaves less room, so that quarter has its own. */
@@ -284,7 +317,7 @@ function setupPlate(){
       s.foods=on?s.foods.concat(name):s.foods.filter(f=>f!==name);
       vegNote.textContent='';
       const was=full;render();
-      say(live,`${name} ${on?'added':'removed'}.${full&&!was?' You have something from every group.':''}`);
+      say(live,`${name} ${on?'added':'removed'}. ${over||(full&&!was)?response.textContent:''}`.trim());
     });
   });
   const list=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a[a.length-1];
@@ -300,11 +333,31 @@ function setupPlate(){
     arrange();
     for(const g of groups)for(const {w} of WEDGE[g])w.toggleAttribute('data-on',on.has(g));
     const present=groups.filter(g=>on.has(g)),missing=groups.filter(g=>!on.has(g));
-    response.textContent=!present.length?'Your plate is empty. Start with something you’d enjoy today.'
-      :missing.length?`You have ${list(present)} on your plate. There’s room for ${list(missing)} too, if you like.`
-      :'You have something from every group. That looks like a good meal to sit down to.';
-    barText.textContent=!present.length?'Your plate is empty.':missing.length?`Room for ${list(missing)}, if you like.`:'Something from every group.';
-    if(full!==!missing.length){full=!missing.length;celebrate(full)}
+    /* Too much of one group, or of everything? */
+    const count=g=>foods.filter(f=>f.group===g&&s.foods.includes(f.name)).length,total=s.foods.length,was=over;
+    const crowded=groups.filter(g=>count(g)>=LIMIT[g]).sort((x,y)=>count(y)-LIMIT[y]-count(x)+LIMIT[x]);
+    over=total>=PLATE_LIMIT?'plate':crowded[0]||'';
+    const relief=was&&!over&&total?'Ahh, the plate can breathe again. ':'';
+    let text,short;
+    if(over){
+      if(total!==told||over!==was)turn++;
+      short=JOKES[over][turn%JOKES[over].length];
+      text=short+(missing.length?` There’s still room for ${list(missing)}, though.`:' You did get every group, so well done for that.');
+    }else if(present.length===1&&total>1){
+      short=LONELY[present[0]];text=`${short} There’s room for ${list(missing)} too.`;
+    }else{
+      text=relief+(!present.length?'Your plate is empty. Start with something you’d enjoy today.'
+        :missing.length?`You have ${list(present)} on your plate. There’s room for ${list(missing)} too, if you like.`
+        :'You have something from every group. That looks like a good meal to sit down to.');
+      short=relief+(!present.length?'Your plate is empty.':missing.length?`Room for ${list(missing)}, if you like.`:'Something from every group.');
+    }
+    response.textContent=text;barText.textContent=short;
+    root.toggleAttribute('data-over',!!over);
+    /* The plate wobbles under the load each time something more lands on it */
+    if(ready&&over&&total>told)for(const p of[plate,mini])move(p,[0,-4,3.5,-3,2,-1,0].map(r=>({transform:`rotate(${r}deg)`})),{duration:560,delay:200,easing:'ease-in-out'});
+    told=total;
+    const good=!missing.length&&!over;
+    if(full!==good){full=good;celebrate(full)}
     plate.setAttribute('aria-label',present.length?`Your plate: ${list(present)}`:'Your plate');
     veg.checked=s.veg;
   }
@@ -320,7 +373,7 @@ function setupPlate(){
   if(s.veg)s.foods=s.foods.filter(n=>!foods.some(f=>f.nonveg&&f.name===n));
   render();ready=true;
   /* On phones the bar appears once the plate itself has scrolled away above, never over the filter */
-  new IntersectionObserver(es=>{const e=es[es.length-1];bar.toggleAttribute('data-on',!e.isIntersecting&&e.boundingClientRect.top<0)}).observe(plate);
+  new IntersectionObserver(es=>{const e=es[es.length-1];bar.toggleAttribute('data-on',!e.isIntersecting&&e.boundingClientRect.top<0)},{rootMargin:'0px 0px 100000px 0px'}).observe(plate);   /* the deep margin means a fast flick past the plate still counts */
 }
 
 /* ---------- 5. First message ---------- */
