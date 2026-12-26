@@ -20,10 +20,11 @@ const svgEl=(tag,attrs,parent)=>{const e=document.createElementNS(SVG,tag);for(c
 /* One-off movement in answer to an action. Does nothing when the visitor prefers less motion. */
 const move=(el,frames,opts)=>reduced.matches||!el.animate?null:el.animate(frames,opts);
 
-/* Everything the visitor has chosen. Memory only: nothing is stored or sent. */
+/* Everything the visitor has chosen. Nothing is sent anywhere. Only today's five ticks are kept, in the visitor's own browser. */
 const state={
   message:{step:0,answers:[null,null,null,null],text:'',edited:false,key:''},   /* step 0-3 are questions, 4 is the finished message */
-  plate:{foods:[],veg:false}
+  plate:{foods:[],veg:false},
+  today:{n:null,done:[false,false,false,false,false]}   /* n is the day the ticks belong to */
 };
 
 /* ---------- Phone menu ---------- */
@@ -194,6 +195,222 @@ function setupDesk(){
   show(1,true);
 }
 
+/* Watches the visitor's date, and tells the daily parts when it changes: at midnight,
+   or when a page left open is looked at or used again */
+const calendar={
+  day:DAILY.dayNumber(new Date()),told:[],
+  check(){const now=DAILY.dayNumber(new Date());if(now!==this.day){this.day=now;this.told.forEach(fn=>fn(now))}},
+  start(){
+    const wait=()=>{const n=new Date();setTimeout(()=>{this.check();wait()},new Date(n.getFullYear(),n.getMonth(),n.getDate()+1,0,0,1)-n)};
+    wait();
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)this.check()});
+    for(const e of['focus','pageshow'])addEventListener(e,()=>this.check());
+  }
+};
+const dayName=(day,style)=>new Date(day*864e5).toLocaleDateString('en',{weekday:style,timeZone:'UTC'});
+
+/* ---------- 3d. Pose of the day ---------- */
+/* The words are in assets/daily.js, the drawings and their movement in assets/pose.js */
+function setupPose(){
+  const root=$('[data-widget="pose"]'),fig=createPoseFigure($('[data-pose-svg]',root));
+  const play=$('[data-pose-play]',root),list=$('[data-pose-steps]',root),live=$('[data-pose-live]',root);
+  const set=(k,t)=>{const e=$(`[data-pose-${k}]`,root);e.textContent=t;e.hidden=!t};
+  let pose,steps=[],at=-1,playing=false,timer=0;
+  const label=t=>{play.textContent=t};
+  const waiting=()=>label(at===pose.steps.length-1?'Show me again':'Carry on');
+  function mark(i){at=i;steps.forEach((b,k)=>{if(k===i)b.setAttribute('aria-current','step');else b.removeAttribute('aria-current')})}
+  /* Time to read and copy a step, once she has got there */
+  const dwell=t=>Math.max(2600,900+t.split(' ').length*300);
+  function go(i){
+    mark(i);const moving=fig.step(i)||0;say(live,`Step ${i+1}. ${pose.steps[i]}`);
+    clearTimeout(timer);
+    if(playing)timer=setTimeout(()=>i+1<pose.steps.length?go(i+1):finish(),moving+dwell(pose.steps[i]));
+  }
+  function finish(){playing=false;clearTimeout(timer);mark(-1);fig.rest();label('Show me again');say(live,'That’s the pose. Now try it yourself, and stay for about five slow breaths.')}
+  function pause(){if(!playing)return;playing=false;clearTimeout(timer);waiting()}
+  play.addEventListener('click',()=>{
+    if(playing){pause();return}
+    playing=true;label('Pause');
+    go(at<0?0:at+1<pose.steps.length?at+1:0);
+  });
+  function render(day){
+    const held=list.contains(document.activeElement);
+    pose=DAILY.pose(day);playing=false;clearTimeout(timer);
+    set('day',`${dayName(day,'long')}’s pose`);set('name',pose.name);set('sanskrit',pose.sanskrit);set('note',pose.note||'');
+    const b=document.createElement('strong');b.textContent='Easier:';
+    $('[data-pose-easier]',root).replaceChildren(b,' '+pose.easier[0].toLowerCase()+pose.easier.slice(1));
+    steps=pose.steps.map((t,i)=>{
+      const s=document.createElement('button'),n=document.createElement('span'),w=document.createElement('span');
+      s.type='button';s.className='pose-step';n.textContent=i+1;w.textContent=t;s.append(n,w);
+      s.addEventListener('click',()=>{playing=false;go(i);waiting()});
+      return s;
+    });
+    list.replaceChildren(...steps.map(s=>{const li=document.createElement('li');li.append(s);return li}));
+    fig.stop();fig.pose(pose.key);mark(-1);label('Show me how');live.textContent='';
+    if(held)play.focus({preventScroll:true});
+  }
+  calendar.told.push(render);render(calendar.day);
+  new IntersectionObserver(es=>{if(!es[es.length-1].isIntersecting)pause()}).observe(root);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
+}
+
+/* ---------- 3f. A quiet few minutes ---------- */
+/* The words and timings are in assets/daily.js, the recordings in assets/voice, the lamp in assets/calm.js.
+   With the voice on, the recording is the clock: the words and the lamp follow it. */
+function setupCalm(){
+  const root=$('[data-widget="calm"]'),lamp=createDiya($('[data-calm-svg]',root));
+  const get=k=>$(`[data-calm-${k}]`,root),play=get('play'),stopBtn=get('stop'),line=get('line'),intro=get('intro'),live=get('live'),voice=get('voice'),note=get('silent');
+  const sound=new Audio();sound.preload='none';
+  let session,starts=[],total=0,at=-1,time=0,playing=false,raf=0,last=0,wake=null,heard=false;
+  const state=s=>{root.dataset.state=s};
+  const hush=()=>{heard=false;sound.pause()};
+  function speak(){
+    heard=false;
+    const src=`assets/voice/${session.key}.mp3`;
+    if(sound.getAttribute('src')!==src)sound.src=src;
+    try{sound.currentTime=time}catch(e){}
+    sound.play().then(()=>{if(playing&&voice.checked)heard=true;else sound.pause()},e=>{if(e.name!=='AbortError')mute()});
+  }
+  /* The recording can't be played: carry on with the words */
+  function mute(){
+    if(!voice.checked)return;
+    heard=false;voice.checked=false;note.hidden=false;last=performance.now();
+    if(playing&&at>=0)say(live,session.lines[at][0]);
+  }
+  sound.addEventListener('error',()=>{if(playing)mute()});
+  /* Paused from the lock screen or by a phone call */
+  sound.addEventListener('pause',()=>{if(playing&&heard&&!sound.ended)pause()});
+  sound.addEventListener('ended',()=>{if(playing&&voice.checked)finish()});
+  sound.addEventListener('timeupdate',()=>{if(playing&&heard&&document.hidden)follow()});
+  /* Keep the screen on while it plays, where the browser allows it */
+  let asking=false;
+  async function awake(){
+    if(!playing){const w=wake;wake=null;if(w)try{await w.release()}catch(e){}return}
+    if(wake||asking||!navigator.wakeLock)return;
+    asking=true;
+    try{const w=await navigator.wakeLock.request('screen');wake=w;w.addEventListener('release',()=>{if(wake===w)wake=null})}catch(e){}
+    asking=false;
+    if(!playing)awake();                /* paused while we were asking */
+  }
+  function show(i){
+    at=i;const text=session.lines[i][0];
+    line.textContent=text;move(line,[{opacity:0},{opacity:1}],{duration:700,easing:'ease-out'});
+    if(!voice.checked)say(live,text);          /* the recording says it already */
+  }
+  /* How full the breath is: with "breathe in" the flame grows, with "breathe out" it sinks, otherwise it takes its time */
+  let full=0,wood=[0,0];
+  function breath(dt){
+    const l=session.lines[at],mark=l&&l[3];let want=lamp.cycle(2.6+time);
+    if(mark==='in'||mark==='out'){const p=Math.min(1,Math.max(0,(time-starts[at]-.6)/(l[1]-1.4))),b=(1-Math.cos(p*Math.PI))/2;want=mark==='in'?b:1-b}
+    full+=(want-full)*Math.min(1,dt*3.5);
+    return full;
+  }
+  /* Bring the words and the small lamps to where the clock is */
+  function follow(){
+    if(heard)time=sound.currentTime;
+    lamp.lit(time/total);lamp.scene(time>=wood[0]&&time<wood[1]);
+    let i=0;while(i+1<starts.length&&time>=starts[i+1])i++;
+    if(i!==at)show(i);
+  }
+  function frame(now){
+    if(!playing)return;
+    const dt=Math.min(250,now-last)/1000;last=now;
+    if(!voice.checked)time+=dt;                 /* no voice: count the time ourselves */
+    follow();
+    if(!reduced.matches)lamp.flame(2.6+time,breath(dt));
+    if(time>=total-.05&&!voice.checked){finish();return}
+    raf=requestAnimationFrame(frame);
+  }
+  function run(){playing=true;last=performance.now();raf=requestAnimationFrame(frame);awake();state('playing');play.textContent='Pause';stopBtn.hidden=false}
+  function halt(){playing=false;cancelAnimationFrame(raf);hush();awake()}
+  function pause(){if(!playing)return;halt();state('paused');play.textContent='Carry on'}
+  function open(on){line.hidden=!on;intro.toggleAttribute('data-off',on)}
+  function clear(){halt();at=-1;time=0;note.hidden=true;lamp.scene(false);lamp.still();lamp.lit(0);open(false);live.textContent='';state('ready');play.textContent='Start';stopBtn.hidden=true}
+  function finish(){
+    halt();lamp.scene(false);lamp.still();lamp.lit(1);at=-1;time=0;state('done');
+    line.textContent='That’s it. You gave yourself a few quiet minutes. Well done.';
+    say(live,line.textContent);
+    play.textContent='Play it again';
+    if(document.activeElement===stopBtn)play.focus({preventScroll:true});
+    stopBtn.hidden=true;
+  }
+  play.addEventListener('click',()=>{
+    if(playing){pause();return}
+    if(at<0){lamp.lit(0);open(true);time=0;show(0)}
+    else if(time<starts[at]+session.lines[at][2])time=starts[at];      /* stopped mid-sentence: say it again from its start */
+    run();
+    if(voice.checked)speak();
+  });
+  stopBtn.addEventListener('click',()=>{clear();play.focus()});
+  voice.addEventListener('change',()=>{
+    note.hidden=true;
+    if(!playing)return;
+    if(voice.checked)speak();else{hush();last=performance.now()}
+  });
+  function render(day){
+    if(playing){late=day;return}      /* never cut someone off at midnight */
+    late=null;session=DAILY.calm(day);total=0;starts=session.lines.map(l=>{const s=total;total+=l[1];return s});
+    wood=['forest','home'].map(m=>starts[session.lines.findIndex(l=>l[3]===m)]);
+    clear();
+    get('day').textContent=`For ${dayName(day,'long')}`;get('name').textContent=session.name;get('about').textContent=session.about;
+  }
+  let late=null;
+  const settle=()=>{if(late!==null&&!playing)render(late)};
+  const leave=()=>{pause();settle()};
+  stopBtn.addEventListener('click',settle);
+  calendar.told.push(render);render(calendar.day);
+  new IntersectionObserver(es=>{if(!es[es.length-1].isIntersecting)leave()}).observe(root);
+  /* A dark screen doesn't stop the voice, so people can put the phone down and listen */
+  document.addEventListener('visibilitychange',()=>{if(document.hidden){if(!(playing&&heard))leave()}else if(playing)awake()});
+  addEventListener('pagehide',leave);
+}
+
+/* ---------- 3e. Today's challenges ---------- */
+/* Five a day: the pose, three from assets/daily.js, and the quiet few minutes. The ticks last until midnight. */
+const TODAY_KEY='jusvin-today';
+function setupToday(){
+  const root=$('[data-widget="today"]'),boxes=$$('[data-thing]',root),t=state.today,all=boxes.length;
+  const count=$('[data-today-count]',root),tell=$('[data-today-tell]',root),reset=$('[data-today-reset]',root);
+  const clean=a=>boxes.map((b,i)=>Array.isArray(a)&&a[i]===true);
+  let today=0;
+  const stored=()=>{try{const v=JSON.parse(localStorage.getItem(TODAY_KEY));return v&&typeof v==='object'?v:null}catch(e){return null}};
+  function load(){const v=stored();if(v&&v.day===today)t.done=clean(v.done)}      /* ticks from any other day are left alone */
+  function keep(){
+    const v=stored();
+    if(v&&v.day>today)return;                 /* a tab whose clock is behind must not wipe a newer day */
+    try{localStorage.setItem(TODAY_KEY,JSON.stringify({day:today,done:t.done}))}catch(e){}
+  }
+  try{localStorage.removeItem('jusvin-seven-days')}catch(e){}      /* left by the earlier weekly version */
+  boxes.forEach((b,i)=>{
+    const bud=$('.bud',b.closest('.thing'));bud.textContent=i+1;
+    const svg=svgEl('svg',{viewBox:'-50 -50 100 100','aria-hidden':'true',focusable:'false'},bud);
+    for(const q of createMarigold(47,i%2?'yellow':'orange',i*5+3))svgEl('path',{d:q.d,fill:q.fill},svg);
+    b.addEventListener('change',()=>{const now=b.checked,was=today;calendar.check();if(today!==was)return;load();t.done[i]=now;keep();render()});   /* read first: another tab may have ticked one */
+  });
+  function render(){
+    const n=t.done.filter(Boolean).length;
+    boxes.forEach((b,i)=>{b.checked=t.done[i]});
+    count.textContent=n===all?'All five done. Well done, you!':`${n} of ${all} done`;
+    tell.hidden=n<all;reset.hidden=!n;
+  }
+  function fill(day){
+    const set=DAILY.challenges(day),calm=DAILY.calm(day);
+    if(t.n!==day){t.n=day;t.done=clean([])}
+    today=day;
+    $('[data-today-theme]',root).textContent=set.theme;
+    set.things.forEach(([title,text],i)=>{
+      const li=boxes[i+1].closest('.thing');
+      $('.thing-title',li).textContent=title;$('.thing-body p',li).textContent=text;
+    });
+    $('.thing-body p',boxes[all-1].closest('.thing')).textContent=`${calm.name}. ${calm.about}`;
+    load();render();
+  }
+  addEventListener('storage',e=>{if(e.key===TODAY_KEY||e.key===null){if(e.newValue)load();else t.done=clean([]);render()}});
+  reset.addEventListener('click',()=>{t.done=clean([]);keep();render();boxes[0].focus()});
+  t.done=clean(t.done);
+  calendar.told.push(fill);fill(calendar.day);
+}
+
 /* ---------- 3c. Plate ---------- */
 /* When a plate gets silly. The jokes are about the plate and the food, never about the person eating.
    LIMIT is how many foods from one group set the joke off; PLATE_LIMIT is the whole plate. */
@@ -353,6 +570,7 @@ function setupPlate(){
     }
     response.textContent=text;barText.textContent=short;
     root.toggleAttribute('data-over',!!over);
+    closeShare();
     /* The plate wobbles under the load each time something more lands on it */
     if(ready&&over&&total>told)for(const p of[plate,mini])move(p,[0,-4,3.5,-3,2,-1,0].map(r=>({transform:`rotate(${r}deg)`})),{duration:560,delay:200,easing:'ease-in-out'});
     told=total;
@@ -370,7 +588,87 @@ function setupPlate(){
     render();
   });
   clear.addEventListener('click',()=>{s.foods=[];vegNote.textContent='';say(live,'Plate cleared.');render()});
-  if(s.veg)s.foods=s.foods.filter(n=>!foods.some(f=>f.nonveg&&f.name===n));
+
+  /* ----- A picture of the plate, 1080 by 1920, for an Instagram story ----- */
+  const share=$('[data-share]',root),note=$('[data-share-note]',root),out=$('[data-share-out]',root),img=$('[data-share-img]',root);
+  const make=$('[data-share-make]',root),send=$('[data-share-send]',root),save=$('[data-share-save]',root);
+  let file=null,job=0;
+  function closeShare(){if(!share)return;job++;file=null;out.hidden=true;make.hidden=false;note.textContent='';img.removeAttribute('src');save.removeAttribute('href')}
+  const COLOUR={genda:'#FFB31A',light:'#FFD166',plum:'#3A1033',teal:'#0B6E73',hibiscus:'#C2185B',milk:'#FFF8E7'};
+  const TINT={vegetables:'teal',grains:'genda',protein:'hibiscus',fats:'plum'};
+  /* The plate as a picture of its own. Words are left out: a picture inside a picture can't use the page's typeface. */
+  function platePicture(){
+    const on=g=>foods.some(f=>f.group===g&&f.drawn);
+    let m=`<circle cx="220" cy="220" r="211" fill="${COLOUR.milk}" stroke="${over?COLOUR.hibiscus:COLOUR.plum}" stroke-width="14"/>`;
+    for(const g of groups)m+=`<path d="${$('path',WEDGE[g][0].w).getAttribute('d')}" fill="${on(g)?COLOUR[TINT[g]]:COLOUR.milk}" stroke="${COLOUR.plum}" stroke-width="2" stroke-dasharray="5 6"/>`;
+    for(const f of foods)if(f.drawn)m+=`<g transform="${f.drawn[0].style.transform.replace(/px/g,'')}">${foodDrawing(f.name)}</g>`;
+    if(full){
+      const two=[flower(13,'orange',7,true),flower(12,'yellow',9,true)];
+      for(let i=0;i<32;i++){const a=(i-8)/32*Math.PI*2;m+=`<g transform="translate(${220+Math.cos(a)*211} ${220+Math.sin(a)*211})">${two[i%2]}</g>`}
+      m+=`<g transform="translate(220 220)">${flower(22,'orange',27)}</g>`;
+    }
+    const pic=new Image();
+    pic.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(`<svg xmlns="${SVG}" viewBox="-10 -10 460 460" width="920" height="920">${m}</svg>`);
+    return pic.decode().then(()=>pic);
+  }
+  const shareWords=()=>over||(groups.filter(g=>foods.some(f=>f.group===g&&f.drawn)).length===1&&s.foods.length>1)?barText.textContent
+    :full?'Something from every group. That’s a good-looking plate.':'Still building. Suggestions welcome!';
+  async function drawShare(words){
+    const F='"Anek Latin Variable",system-ui,sans-serif';
+    const [pic]=await Promise.all([platePicture(),document.fonts?document.fonts.load(`800 100px ${F}`).catch(()=>0):0]);
+    const cv=document.createElement('canvas');cv.width=1080;cv.height=1920;
+    const x=cv.getContext('2d'),text=(t,at,y,font,fill,wide)=>{x.font=font;if('fontStretch' in x)x.fontStretch=wide?'expanded':'normal';x.fillStyle=fill;x.fillText(t,at,y)};   /* setting font resets the width, so width comes second */
+    x.fillStyle=COLOUR.genda;x.fillRect(0,0,1080,1920);
+    x.fillStyle=COLOUR.plum;x.fillRect(0,1200,1080,720);
+    /* A row of marigolds along the bottom, below where Instagram puts its own buttons */
+    for(let i=0;i<8;i++){
+      x.save();x.translate(i*154,1880+(i%2)*26);
+      for(const q of createMarigold(104,i%2?'yellow':'orange',i*7+2)){x.fillStyle=q.fill;x.fill(new Path2D(q.d))}
+      x.restore();
+    }
+    x.textAlign='center';x.textBaseline='alphabetic';
+    text('My plate',540,360,`800 132px ${F}`,COLOUR.plum,true);
+    const size=750,left=(1080-size)/2,top=405,k=size/460;
+    x.drawImage(pic,left,top,size,size);
+    for(const g of groups){
+      const dark=g!=='grains'&&foods.some(f=>f.group===g&&f.drawn);
+      for(const t of $$('text',WEDGE[g][0].w))text(t.textContent,left+(+t.getAttribute('x')+10)*k,top+(+t.getAttribute('y')+10)*k,`650 ${26*k}px ${F}`,dark?COLOUR.milk:COLOUR.plum);
+    }
+    /* Wrap the words, a size smaller if they need a fifth line */
+    let lines,px=66;
+    for(;;px-=4){
+      x.font=`700 ${px}px ${F}`;lines=[''];
+      for(const w of words.split(' ')){const tryIt=(lines[lines.length-1]+' '+w).trim();if(x.measureText(tryIt).width>900&&lines[lines.length-1])lines.push(w);else lines[lines.length-1]=tryIt}
+      if(lines.length<=4||px<=46)break;
+    }
+    lines.forEach((l,i)=>text(l,540,1300+i*px*1.16,`700 ${px}px ${F}`,COLOUR.milk));
+    text('Build yours with',540,1300+lines.length*px*1.16+34,`500 42px ${F}`,COLOUR.light);
+    text('@coachwithjusvin',540,1300+lines.length*px*1.16+92,`750 54px ${F}`,COLOUR.light);
+    return cv;
+  }
+  make.addEventListener('click',async()=>{
+    if(!s.foods.length){say(note,'Put at least one food on your plate first.');return}
+    closeShare();
+    const mine=job,words=shareWords();
+    try{
+      const cv=await drawShare(words),blob=await new Promise((ok,no)=>cv.toBlob(b=>b?ok(b):no(new Error('no picture')),'image/png'));
+      if(mine!==job)return;                      /* the plate has changed since */
+      file=new File([blob],'my-plate-coachwithjusvin.png',{type:'image/png'});
+      img.src=cv.toDataURL('image/png');img.alt=`A picture of your plate with the words: ${words}`;
+      let can=false;try{can=!!(navigator.canShare&&navigator.canShare({files:[file]}))}catch(e){}
+      send.hidden=!can;
+      save.href=img.src;save.hidden=window.self!==window.top;   /* downloads are blocked inside another page's frame */
+      out.hidden=false;make.hidden=true;
+      say(note,'');(can?send:save.hidden?$('[data-share-close]',root):save).focus({preventScroll:true});
+      out.scrollIntoView({block:'nearest',behavior:reduced.matches?'auto':'smooth'});
+    }catch(e){if(mine===job)say(note,'The picture couldn’t be made in this browser. You can take a screenshot of your plate instead.')}
+  });
+  send.addEventListener('click',()=>{
+    if(file)navigator.share({files:[file]}).catch(e=>{if(e.name!=='AbortError')say(note,'Sharing didn’t open. Press and hold the picture to save it instead.')});
+  });
+  $('[data-share-close]',root).addEventListener('click',()=>{closeShare();make.focus()});
+
+  s.foods=foods.filter(f=>s.foods.includes(f.name)&&!(s.veg&&f.nonveg)).map(f=>f.name);
   render();ready=true;
   /* On phones the bar appears once the plate itself has scrolled away above, never over the filter */
   new IntersectionObserver(es=>{const e=es[es.length-1];bar.toggleAttribute('data-on',!e.isIntersecting&&e.boundingClientRect.top<0)},{rootMargin:'0px 0px 100000px 0px'}).observe(plate);   /* the deep margin means a fast flick past the plate still counts */
@@ -495,18 +793,33 @@ function setupMessage(){
   }));
 
   const showStatus=()=>setTimeout(()=>status.scrollIntoView({block:'nearest'}),80);
-  async function writeClipboard(text){
-    try{await navigator.clipboard.writeText(text);return true}catch(e){}
-    box.focus();box.select();
-    try{return document.execCommand('copy')}catch(e){return false}
+  /* Copies straight away, before the page can lose the focus to Instagram, then the modern way as well */
+  function copyNow(text){
+    let ok=false;
+    const at=document.activeElement,from=box.selectionStart,to=box.selectionEnd;
+    box.focus({preventScroll:true});box.select();
+    try{ok=document.execCommand('copy')}catch(e){}
+    box.setSelectionRange(from,to);if(at&&at!==box)at.focus({preventScroll:true});
+    let later=Promise.resolve(false);
+    try{later=navigator.clipboard.writeText(text).then(()=>true,()=>false)}catch(e){}
+    return later.then(done=>ok||done);
   }
+  const send=$('[data-send]',root),CHAT='https://ig.me/m/coachwithjusvin';
+  /* Instagram has no official way to fill in the chat box from a link. Some versions of the app read ?text=,
+     so the message goes there too; where it is ignored, it is already copied and only needs pasting. */
+  function aim(){const t=box.value.trim();send.href=t?`${CHAT}?text=${encodeURIComponent(t)}`:CHAT}
+  for(const e of['pointerdown','focus','click'])send.addEventListener(e,aim,true);
+  send.addEventListener('click',async e=>{
+    if(!box.value.trim()){e.preventDefault();say(status,'There’s nothing to send yet. Write a few words first, or start again.');showStatus();return}
+    const ok=await copyNow(box.value);
+    say(status,ok?'Your message is copied. If the chat box is empty, press and hold it, then tap Paste.':'The copy didn’t work. Select your message in the box, copy it, then paste it into the chat.');showStatus();
+  });
   copy.addEventListener('click',async()=>{
     if(!box.value.trim()){say(status,'There’s nothing to copy yet. Write a few words first, or start again.');showStatus();return}
-    const ok=await writeClipboard(box.value);
-    if(!ok){box.focus();box.setSelectionRange(0,box.value.length);say(status,'The copy didn’t work, so your message is selected. Copy it from the box, then open the Instagram chat.');showStatus();return}
-    if(document.activeElement===box)copy.focus();
-    copy.textContent='Copied';clearTimeout(copyTimer);copyTimer=setTimeout(()=>{copy.textContent='Copy my message'},3000);
-    say(status,'Message copied. Now open the Instagram chat and paste it in.');showStatus();
+    const ok=await copyNow(box.value);
+    if(!ok){box.focus();box.setSelectionRange(0,box.value.length);say(status,'The copy didn’t work, so your message is selected. Copy it from the box.');showStatus();return}
+    copy.textContent='Copied';clearTimeout(copyTimer);copyTimer=setTimeout(()=>{copy.textContent='Only copy it'},3000);
+    say(status,'Message copied.');showStatus();
   });
   render();
   new ResizeObserver(reserve).observe(main);
@@ -532,10 +845,12 @@ function restore(saved){
     state.message.text=str(m.text);state.message.edited=m.edited===true;state.message.key=str(m.key);
   }
   if(p&&Array.isArray(p.foods)){state.plate.foods=p.foods.filter(f=>typeof f==='string');state.plate.veg=p.veg===true}
+  if(saved&&saved.today&&Number.isInteger(saved.today.n)&&Array.isArray(saved.today.done)){state.today.n=saved.today.n;state.today.done=state.today.done.map((d,i)=>saved.today.done[i]===true)}
 }
 function start(saved){
   restore(saved);
-  for(const setup of[setupMenu,setupFigure,setupBreathing,setupDesk,setupPlate,setupMessage,setupGarland,setupTitle,setupEmail])setup();
+  for(const setup of[setupMenu,setupFigure,setupBreathing,setupDesk,setupPlate,setupPose,setupCalm,setupToday,setupMessage,setupGarland,setupTitle,setupEmail])setup();
+  calendar.start();
 }
 
 window.claude?.hot?.snapshot(()=>state);

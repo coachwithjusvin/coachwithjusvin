@@ -2,11 +2,11 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Jusvin Singh | Gym training, yoga and nutrition coaching</title>
-<meta name="claude:search" content="The website of Jusvin Singh, a gym and yoga coach and nutritionist, known on Instagram as coachwithjusvin. It explains what he can help with, and has a breathing pacer, a short desk-break routine and a plate builder with Indian foods. Visitors can answer four quick questions to put together a first message, then copy it and send it to him on Instagram.">
+<meta name="claude:search" content="The website of Jusvin Singh, a gym and yoga coach and nutritionist, known on Instagram as coachwithjusvin. It explains what he can help with, and has a breathing pacer, a short desk-break routine, a plate builder with Indian foods, an animated pose of the day, a guided quiet session and five daily challenges. Visitors can answer four quick questions to put together a first message, then copy it and send it to him on Instagram.">
 <meta name="description" content="Gym training, yoga and nutrition coaching with Jusvin Singh in New Delhi. New to it? Try a short exercise here, then message him on Instagram.">
 <meta name="color-scheme" content="light">
 <meta name="theme-color" content="#FFB31A">
@@ -22,6 +22,9 @@
 <script src="assets/garland.js" defer></script>
 <script src="assets/foods.js" defer></script>
 <script src="assets/desk.js" defer></script>
+<script src="assets/pose.js" defer></script>
+<script src="assets/daily.js" defer></script>
+<script src="assets/calm.js" defer></script>
 <script src="main.js" defer></script>
 </head>
 <body>
@@ -35,6 +38,7 @@
       <ul>
         <li><a href="#coaching">Coaching</a></li>
         <li><a href="#try">Try it now</a></li>
+        <li><a href="#today">Today</a></li>
         <li><a href="#about">About</a></li>
         <li><a href="#message">Your first message</a></li>
         <li><a href="#questions">Questions</a></li>
@@ -157,7 +161,7 @@
     <div class="wrap breathing-grid">
       <div class="breathing-text">
         <h2 id="try-title">Try something now</h2>
-        <p>Three small things you can do on this page. Stop any of them if you feel pain, dizziness or shortness of breath.</p>
+        <p>Small things you can do on this page. Stop any of them if you feel pain, dizziness or shortness of breath.</p>
         <h3>One minute of slow breathing</h3>
         <p>Sit comfortably. Breathe in for four counts and out for six. Keep it gentle, and go at your own pace if the count feels too long.</p>
         <p>If you feel dizzy, stop and breathe normally.</p>
@@ -266,7 +270,103 @@
           <p data-plate-bar-text>Your plate is empty.</p>
         </div>
       </div>
+      <div class="share js-only" data-share>
+        <button class="btn" type="button" data-share-make>Make a picture of my plate</button>
+        <p class="share-note" role="status" data-share-note></p>
+        <div class="share-out" data-share-out hidden>
+          <img width="1080" height="1920" alt="" data-share-img>
+          <div class="share-side">
+            <p><strong>Your picture is ready.</strong> It’s the right size for an Instagram story. You can also press and hold it to save it.</p>
+            <button class="btn" type="button" data-share-send hidden>Share the picture</button>
+            <a class="btn btn-line" download="my-plate-coachwithjusvin.png" data-share-save hidden>Save the picture</a>
+            <button class="link" type="button" data-share-close>Close</button>
+          </div>
+        </div>
+      </div>
       <p class="sr" role="status" data-plate-live></p>
+    </div>
+  </section>
+
+  <section class="field genda pose js-only" id="pose" aria-labelledby="pose-title" data-widget="pose">
+    <div class="wrap pose-grid">
+      <div class="pose-head">
+        <h3 class="h2" id="pose-title">Pose of the day</h3>
+        <p>One simple pose a day, shown step by step. If you have an injury or a health condition, or you are pregnant, check with your doctor first.</p>
+      </div>
+      <div class="pose-name">
+        <p class="pose-day" data-pose-day></p>
+        <h4 data-pose-name></h4>
+        <p class="pose-sanskrit" lang="sa-Latn" data-pose-sanskrit></p>
+      </div>
+      <div class="pose-figure">
+        <svg aria-hidden="true" focusable="false" data-pose-svg></svg>
+        <button class="btn" type="button" data-pose-play>Show me how</button>
+      </div>
+      <div class="pose-text">
+        <ol class="pose-steps" aria-label="Steps" data-pose-steps></ol>
+        <p>Stay for about five slow breaths. Stop if anything hurts.</p>
+        <p data-pose-easier></p>
+        <p data-pose-note></p>
+        <p class="pose-tomorrow">A new pose arrives tomorrow. No peeking! Come back and see.</p>
+        <p class="sr" role="status" data-pose-live></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="field plum calm js-only" id="calm" aria-labelledby="calm-title" data-widget="calm" data-state="ready">
+    <div class="wrap calm-grid">
+      <div class="calm-head">
+        <h3 class="h2" id="calm-title">A quiet few minutes</h3>
+        <p>A guided meditation with music. Find a comfortable spot, take a few slow breaths, then go for a walk in a quiet forest. There’s a new one every day.</p>
+      </div>
+      <div class="calm-lamp"><svg aria-hidden="true" focusable="false" data-calm-svg></svg></div>
+      <div class="calm-main">
+        <div class="calm-intro" data-calm-intro>
+          <p class="calm-day" data-calm-day></p>
+          <h4 data-calm-name></h4>
+          <p data-calm-about></p>
+        </div>
+        <p class="calm-line" data-calm-line hidden></p>
+        <div class="calm-controls">
+          <button class="btn btn-genda" type="button" data-calm-play>Start</button>
+          <label class="check" data-calm-voice-row><input type="checkbox" autocomplete="off" data-calm-voice checked><span>Play the voice and music</span></label>
+          <button class="link" type="button" data-calm-stop hidden>Stop</button>
+        </div>
+        <p class="calm-hint" data-calm-hint>Turn your sound on and close your eyes. Headphones are lovely for this.</p>
+        <p class="calm-hint" data-calm-silent role="status" hidden>The sound couldn’t load, so here are the words to follow instead.</p>
+        <p class="calm-note">About six minutes. If it doesn’t feel good, stop. It’s fine to try again another day.</p>
+        <p class="calm-tomorrow">A different one arrives tomorrow.</p>
+        <p class="sr" role="status" data-calm-live></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="field teal today" id="today" aria-labelledby="today-title" data-widget="today">
+    <div class="wrap">
+      <div class="today-head">
+        <h3 class="h2" id="today-title">Today’s challenges</h3>
+        <div>
+          <p class="js-only">Five small things to do, notice or ask yourself. Tick one off and a flower opens. At midnight they’re gone, and five new ones take their place.</p>
+          <p>There are no right answers. If a question feels heavy, leave it for another day, or talk it over with someone you trust.</p>
+        </div>
+      </div>
+      <p class="today-theme">Today’s theme: <span data-today-theme>Who’s here?</span></p>
+      <div class="today-line">
+      <svg class="today-string js-only" viewBox="0 0 700 100" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path d="M0 6Q350 134 700 6"/></svg>
+      <ol class="things">
+        <li class="thing js-only"><input type="checkbox" autocomplete="off" id="thing-1" data-thing><label for="thing-1"><span class="bud" aria-hidden="true">1</span><span class="thing-title">Follow the pose of the day</span></label><div class="thing-body"><p>A few minutes, shown step by step.</p><a class="link" href="#pose">Go to the pose</a></div></li>
+        <li class="thing"><input type="checkbox" autocomplete="off" id="thing-2" data-thing><label for="thing-2"><span class="bud" aria-hidden="true">1</span><span class="thing-title">Catch one thought</span></label><div class="thing-body"><p>Notice a thought as it arrives, and watch it leave. Who was watching?</p></div></li>
+        <li class="thing"><input type="checkbox" autocomplete="off" id="thing-3" data-thing><label for="thing-3"><span class="bud" aria-hidden="true">2</span><span class="thing-title">Finish the sentence “I am…”</span></label><div class="thing-body"><p>Write five endings. Which one feels most like you today?</p></div></li>
+        <li class="thing"><input type="checkbox" autocomplete="off" id="thing-4" data-thing><label for="thing-4"><span class="bud" aria-hidden="true">3</span><span class="thing-title">Say your own name slowly</span></label><div class="thing-body"><p>Then sit for a minute with the one who heard it.</p></div></li>
+        <li class="thing js-only"><input type="checkbox" autocomplete="off" id="thing-5" data-thing><label for="thing-5"><span class="bud" aria-hidden="true">5</span><span class="thing-title">Take a quiet few minutes</span></label><div class="thing-body"><p>A guided pause to end on.</p><a class="link" href="#calm">Go to the lamp</a></div></li>
+      </ol>
+      </div>
+      <div class="today-foot js-only">
+        <p class="today-count" role="status" data-today-count>0 of 5 done</p>
+        <a class="btn btn-genda" href="https://ig.me/m/coachwithjusvin" target="_blank" rel="noopener noreferrer" data-today-tell hidden>Tell Jusvin how it went<span class="sr"> (opens Instagram in a new tab)</span></a>
+        <button class="link" type="button" data-today-reset hidden>Start again</button>
+        <p class="today-next">Five new ones arrive tomorrow. Come back and see.</p>
+      </div>
     </div>
   </section>
 
@@ -326,10 +426,10 @@
           <textarea class="sheet" id="message-text" rows="8" aria-describedby="message-help" data-message></textarea>
         </div>
         <div class="ready-actions">
-          <p id="message-help">Edit it however you like. Then copy it, open the chat and paste it in. You need an Instagram account to send it.</p>
+          <p id="message-help">Edit it however you like. One tap copies it and opens your Instagram chat with Jusvin. If the chat box is empty, press and hold it, then tap Paste.</p>
           <div class="btn-row">
-            <button class="btn btn-milk copy-btn" type="button" data-copy>Copy my message</button>
-            <a class="btn btn-line" href="https://ig.me/m/coachwithjusvin" target="_blank" rel="noopener noreferrer">Open the Instagram chat<span class="sr"> (opens in a new tab)</span></a>
+            <a class="btn btn-milk" href="https://ig.me/m/coachwithjusvin" target="_blank" rel="noopener noreferrer" data-send>Send to Jusvin on Instagram<span class="sr"> (opens in a new tab)</span></a>
+            <button class="link copy-btn" type="button" data-copy>Only copy it</button>
           </div>
           <p class="copy-status" role="status" data-copy-status></p>
           <div class="flow-nav">
