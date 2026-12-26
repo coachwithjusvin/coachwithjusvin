@@ -1,21 +1,19 @@
-MIT License
+Copyright (c) 2026 Jusvin Singh. All rights reserved.
 
-Copyright (c) 2026 coachwithjusvin
+This repository is public only so that the website can be hosted. It is not
+open source, and no licence to use it is given.
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+Without written permission from the copyright holder, you may not copy, modify,
+publish, distribute, sell, host or reuse any part of it, in original or changed
+form. This covers the code, design, text, drawings, photographs, recordings and
+music, and Jusvin Singh's name and likeness.
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+Viewing the website in a browser is allowed. Nothing here limits rights that
+GitHub's Terms of Service give to GitHub and its users, or rights that the law
+gives you and that cannot be taken away.
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+Material that belongs to others keeps its own terms:
+- The Anek Latin fonts in assets/fonts are under the SIL Open Font License. See
+  assets/fonts/LICENSE.txt.
+- The birdsong, stream and wind recordings heard in assets/voice are in the
+  public domain (CC0).
